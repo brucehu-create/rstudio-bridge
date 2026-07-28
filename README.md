@@ -21,21 +21,42 @@ Every line of agent-executed code is logged to `agent_code_history.R`, open in y
 ### Option 1: Direct source (no install)
 
 ```r
-source("https://raw.githubusercontent.com/rstudio-bridge/rstudio-bridge/main/R/bridge.R")
+install.packages("httpuv")   # auto-install if not already available (CRAN)
+install.packages("jsonlite") # auto-install if not already available (CRAN)
+
+source("https://raw.githubusercontent.com/brucehu-create/rstudio-bridge/master/R/bridge.R")
+source("https://raw.githubusercontent.com/brucehu-create/rstudio-bridge/master/R/utils.R")
+
+# Start the bridge
 start_bridge()
 ```
 
-### Option 2: R package (recommended)
+### Option 2: Clone & run
+
+```bash
+git clone https://github.com/brucehu-create/rstudio-bridge.git
+```
+Then in RStudio:
+```r
+source("rstudio-bridge/R/bridge.R")
+source("rstudio-bridge/R/utils.R")
+start_bridge()
+```
+
+### Option 3: Auto-start on every RStudio launch
 
 ```r
-# Install
-if (!require("remotes")) install.packages("remotes")
-remotes::install_github("rstudio-bridge/rstudio-bridge")
+source("https://raw.githubusercontent.com/brucehu-create/rstudio-bridge/master/R/utils.R")
 
-# Auto-start in every RStudio session
-rstudio.bridge::install_bridge()
+# One-time setup — adds startup script to your .Rprofile
+install_bridge()
 
-# Restart RStudio — the bridge starts automatically on port 8765
+# Restart RStudio — the bridge will start automatically on port 8765
+# To check if it is installed:
+bridge_status()
+
+# To remove:
+uninstall_bridge()
 ```
 
 Then in your terminal:
