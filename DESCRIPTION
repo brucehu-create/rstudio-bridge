@@ -1,0 +1,23 @@
+Package: rstudio.bridge
+Type: Package
+Title: RStudio Agent Bridge — HTTP Protocol for Human-AI Collaborative R
+Version: 0.1.0
+Authors@R: c(
+    person("RStudio Agent Bridge Contributors", role = c("aut", "cre"),
+           comment = "Open-source project"))
+Description: A lightweight HTTP server that runs inside RStudio, allowing
+    LLM agents (Claude, GPT, Gemini, etc.) to execute R code, inspect and
+    retrieve R objects, and push data into the R environment. Code execution
+    is transparently logged to an audit trail file visible in the RStudio
+    source pane, enabling real-time human review and bidirectional
+    collaboration between human and AI.
+License: MIT + file LICENSE
+Imports:
+    httpuv,
+    jsonlite
+Suggests:
+    testthat (>= 3.0.0)
+Encoding: UTF-8
+RoxygenNote: 7.3.0
+URL: https://github.com/rstudio-bridge/rstudio-bridge
+BugReports: https://github.com/rstudio-bridge/rstudio-bridge/issues
