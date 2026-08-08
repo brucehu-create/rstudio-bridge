@@ -104,14 +104,27 @@ RStudio Agent Bridge uses **plain HTTP REST**:
 | Endpoint | Method | Description |
 |---|---|---|
 | `/ping` | GET | Health check |
-| `/objects` | GET | List all objects in GlobalEnv |
+| `/objects` | GET | List all objects in GlobalEnv (with descriptions when annotated) |
 | `/eval` | POST | Execute R code. Body: `{"code": "..."}` |
 | `/data/<name>` | GET | Retrieve an object as JSON |
-| `/attach` | POST | Push data into R. Body: `{"name": "x", "value": [...]}` |
+| `/attach` | POST | Push data into R. Body: `{"name": "x", "value": [...], "description": "..."}` |
+| `/annotate` | POST | Add a description to a variable. Body: `{"name": "x", "description": "..."}` |
+| `/guide` | GET | Get `environment_guide.md` — docs every global variable |
+| `/source` | GET | Get the live agent code file `agent_code.R` |
 | `/code` | GET | Get full audit trail as R script |
 | `/history` | GET | Get audit trail as JSON with metadata |
 
 Full protocol documentation: [AGENTS.md](AGENTS.md)
+
+## Security
+
+> **⚠️ Read this before running the bridge.**
+
+- The server **binds to `127.0.0.1` (localhost) only** by default. It is **not reachable** from the network — this is intentional and safe.
+- **However, any local process** (including untrusted software on the same machine) can send `POST /eval` and execute arbitrary R code with your user privileges. The bridge has **no authentication**.
+- **Never change `host` to `0.0.0.0` or a LAN IP** — that would expose full code-execution access to your network. There is no auth, so anyone on the network could run R code on your machine.
+- Use the bridge only in a trusted local environment (your own machine, or a personal RStudio Server session you control).
+- If you need remote access, add authentication (e.g., a token check in the `/eval` handler) before changing the bind address.
 
 ## Supported Platforms
 

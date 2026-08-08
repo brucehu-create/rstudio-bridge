@@ -161,3 +161,9 @@ The bridge returns `naming_warnings` when a new variable violates these rules. *
 | Code error | Read `output` in the response for R error messages. |
 | Port conflict | The bridge uses port 8765 by default. |
 | Source file not opening in RStudio | `rstudioapi` must be installed; if not, the file still updates on disk. |
+
+## Security Notes
+
+- The bridge binds to `127.0.0.1` only. Do **not** change the host to `0.0.0.0` or a LAN address — there is no authentication, and `/eval` grants arbitrary code execution.
+- Treat the bridge as local-only: any process on the same machine can call it. Only run it in environments you trust.
+
