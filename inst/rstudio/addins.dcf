@@ -1,0 +1,4 @@
+Name: RBridge - Start, Status or Stop
+Description: Manage the local bridge for the current RStudio session.
+Binding: bridge_addin
+Interactive: true

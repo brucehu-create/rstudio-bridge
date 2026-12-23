@@ -1,139 +1,94 @@
-# RStudio Agent Bridge
+# RBridge 2.0
 
-**A lightweight HTTP bridge connecting LLM agents to live RStudio sessions.**
+**Chat with an AI in the R console, or connect a trusted local client to a running R session.** These features run independently. Loading the package opens no ports.
 
-[![R](https://img.shields.io/badge/R-%3E%3D%204.0-blue.svg)](https://www.r-project.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[中文使用指南](inst/QUICKSTART.zh.md) · [Release notes](NEWS.md) · [Agent protocol](AGENTS.md) · [MIT license](LICENSE.md)
 
-## What is this?
+## Install
 
-RStudio Agent Bridge starts a tiny HTTP server inside your RStudio session that allows LLM agents (Claude, GPT, Gemini) to:
-
-- **Execute R code** in your actual environment — with all your loaded data, packages, and session state
-- **Inspect your environment** — see what objects are in your GlobalEnv
-- **Retrieve data** — read your data frames, Seurat objects, and variables
-- **Push results** — send data from the agent into your R session
-
-Every line of agent-executed code is logged to `agent_code_history.R`, open in your RStudio source pane for real-time review.
-
-## Quick Start
-
-### Option 1: Direct source (no install)
+Use R 4.2 or newer. From a fresh R session, install the tagged release and the optional console dependencies.
 
 ```r
-install.packages("httpuv")   # auto-install if not already available (CRAN)
-install.packages("jsonlite") # auto-install if not already available (CRAN)
+install.packages(c("remotes", "curl", "processx"))
+remotes::install_github("brucehu-create/rstudio-bridge@v2.0.0", upgrade = "never")
+library(RBridge)
+```
 
-source("https://raw.githubusercontent.com/brucehu-create/rstudio-bridge/master/R/bridge.R")
-source("https://raw.githubusercontent.com/brucehu-create/rstudio-bridge/master/R/utils.R")
+**Upgrading from the original scripts?** Stop the old service on port 8765 and check any startup files that source it. Back up those files before editing. V2 uses the package name `RBridge`, authenticated endpoints and new ports. Install the whole package instead of sourcing individual files. See [migration notes](NEWS.md).
 
-# Start the bridge
+## In the R console
+
+Chat needs Python 3 and a signed-in Codex CLI. Configure `RBRIDGE_PYTHON` and `RBRIDGE_CODEX` if the executables are outside your search path. Use `/exit` to return to R.
+
+```r
+library(RBridge)
+bridge_talk("Why does mean(c(1, NA)) return NA?")
+```
+
+For two independent responses, start a temporary session with `bridge_duo()`. The default pair uses two Codex conversations on the same account. Each agent can incur model usage.
+
+```r
+answers <- bridge_duo("How would you test a function on empty input?", chat = FALSE)
+answers[["review"]]
+```
+
+To choose a second provider, use `second = "claude"` with a separately configured Claude Code CLI. Set `RBRIDGE_CLAUDE` to its executable if needed. Both providers will receive the question.
+
+For a longer session, register named agents on one listener.
+
+```r
+bridge_listen()
+bridge_register("review", backend = "codex", instructions = "Check assumptions.")
+bridge_agents()
+bridge_talk()
+bridge_chat_stop() # after /exit
+```
+
+| Console input | Effect |
+|---|---|
+| `@codex Write a function` | Address one agent for this turn |
+| `/share @review Check the code` | Include the previous answers in the question |
+| `@all What about empty input?` | Ask every available named agent |
+| `/agents`, `/clear`, `/exit` | Show agents, clear histories, or return to R |
+
+Chat sends the text you enter to the selected providers. R objects are never attached automatically. The chat service does not evaluate replies. External commands run with your local permissions, so register only trusted programs.
+
+## Connect a local workspace client
+
+```r
+library(RBridge)
 start_bridge()
-```
-
-### Option 2: Clone & run
-
-```bash
-git clone https://github.com/brucehu-create/rstudio-bridge.git
-```
-Then in RStudio:
-```r
-source("rstudio-bridge/R/bridge.R")
-source("rstudio-bridge/R/utils.R")
-start_bridge()
-```
-
-### Option 3: Auto-start on every RStudio launch
-
-```r
-source("https://raw.githubusercontent.com/brucehu-create/rstudio-bridge/master/R/utils.R")
-
-# One-time setup — adds startup script to your .Rprofile
-install_bridge()
-
-# Restart RStudio — the bridge will start automatically on port 8765
-# To check if it is installed:
 bridge_status()
-
-# To remove:
-uninstall_bridge()
+system.file("python", "rbridge_client.py", package = "RBridge")
 ```
 
-Then in your terminal:
+From the project directory, substitute the returned Python script path below. The bundled client uses Python's standard library.
 
-```bash
-# Ping the bridge
-curl http://127.0.0.1:8765/ping
-
-# List objects in the R session
-curl http://127.0.0.1:8765/objects
-
-# Run R code from your agent
-curl -X POST http://127.0.0.1:8765/eval \
-  -H "Content-Type: application/json" \
-  -d '{"code": "summary(cars$dist)"}'
+```sh
+python rbridge_client.py --session
+python rbridge_client.py --objects
+python rbridge_client.py -c "sum(1:10)"
 ```
 
-## Why not MCP?
+Call `stop_bridge()` in R when finished. A workspace token grants code execution as your R user. Keep tokens, logs and generated files out of source control. Never expose these ports to a network.
 
-Existing solutions like [ClaudeR](https://github.com/IMNMV/ClaudeR) and [Rstudio-mcp](https://github.com/cafferychen777/Rstudio-mcp) use the Model Context Protocol (MCP), which requires a heavy protocol stack and operates one-directionally (agent → R).
+| Service | Loopback port | Purpose |
+|---|---:|---|
+| `start_bridge()` | 18765 | Live R or RStudio workspace |
+| `bridge_listen()` | 18766 | Text exchange with named agents |
+| `bridge_serve()` | 18768 | Separate non-interactive R process |
 
-RStudio Agent Bridge uses **plain HTTP REST**:
-- **Zero** external dependencies beyond `httpuv` + `jsonlite` (CRAN)
-- Agent ↔ R **bidirectional** communication
-- Any HTTP client works — curl, Python requests, JavaScript fetch
-- ~80 lines of core R code — fully auditable
+## Development
 
-## Architecture
+From the directory containing the checkout, use a fresh library for testing. Set `RBRIDGE_LIBRARY` to its absolute path and `RBRIDGE_RSCRIPT` to the matching Rscript executable. Install the suggested R packages for the full test suite.
 
-```
-[RStudio R Session (.GlobalEnv)]
-   POST /eval       GET /objects
-   POST /attach     GET /data
-     |
-[httpuv Server (127.0.0.1:8765)]
-     |
-      HTTP            
-     |
-[LLM Agent]
-  └→ Code logged to agent_code_history.R
+```sh
+R CMD build --no-manual --no-build-vignettes --md5 rstudio-bridge
+R CMD check --no-manual --no-build-vignettes --no-vignettes --no-multiarch RBridge_2.0.0.tar.gz
+R CMD INSTALL --library="$RBRIDGE_LIBRARY" RBridge_2.0.0.tar.gz
+python -I -B -X utf8 rstudio-bridge/tests-python/test_bridge.py
+python -I -B -X utf8 rstudio-bridge/tests-python/test_talk.py
+python -I -B -X utf8 rstudio-bridge/tests-python/test_multi.py
 ```
 
-## API Reference
-
-| Endpoint | Method | Description |
-|---|---|---|
-| `/ping` | GET | Health check |
-| `/objects` | GET | List all objects in GlobalEnv (with descriptions when annotated) |
-| `/eval` | POST | Execute R code. Body: `{"code": "..."}` |
-| `/data/<name>` | GET | Retrieve an object as JSON |
-| `/attach` | POST | Push data into R. Body: `{"name": "x", "value": [...], "description": "..."}` |
-| `/annotate` | POST | Add a description to a variable. Body: `{"name": "x", "description": "..."}` |
-| `/guide` | GET | Get `environment_guide.md` — docs every global variable |
-| `/source` | GET | Get the live agent code file `agent_code.R` |
-| `/code` | GET | Get full audit trail as R script |
-| `/history` | GET | Get audit trail as JSON with metadata |
-
-Full protocol documentation: [AGENTS.md](AGENTS.md)
-
-## Security
-
-> **⚠️ Read this before running the bridge.**
-
-- The server **binds to `127.0.0.1` (localhost) only** by default. It is **not reachable** from the network — this is intentional and safe.
-- **However, any local process** (including untrusted software on the same machine) can send `POST /eval` and execute arbitrary R code with your user privileges. The bridge has **no authentication**.
-- **Never change `host` to `0.0.0.0` or a LAN IP** — that would expose full code-execution access to your network. There is no auth, so anyone on the network could run R code on your machine.
-- Use the bridge only in a trusted local environment (your own machine, or a personal RStudio Server session you control).
-- If you need remote access, add authentication (e.g., a token check in the `/eval` handler) before changing the bind address.
-
-## Supported Platforms
-
-| Platform | RStudio Desktop | RStudio Server |
-|---|---|---|
-| Windows | ✅ | ✅ |
-| macOS | ✅ | ✅ |
-| Linux | ✅ | ✅ |
-
-## License
-
-MIT
+The integration tests use local processes and synthetic data. No model account is required.

@@ -1,23 +1,17 @@
-Package: rstudio.bridge
+Package: RBridge
 Type: Package
-Title: RStudio Agent Bridge — HTTP Protocol for Human-AI Collaborative R
-Version: 0.1.0
-Authors@R: c(
-    person("RStudio Agent Bridge Contributors", role = c("aut", "cre"),
-           comment = "Open-source project"))
-Description: A lightweight HTTP server that runs inside RStudio, allowing
-    LLM agents (Claude, GPT, Gemini, etc.) to execute R code, inspect and
-    retrieve R objects, and push data into the R environment. Code execution
-    is transparently logged to an audit trail file visible in the RStudio
-    source pane, enabling real-time human review and bidirectional
-    collaboration between human and AI.
+Title: Local R Session Bridge and Multi-Agent Console Chat
+Version: 2.0.0
+Authors@R: person("RStudio Agent Bridge", "Contributors",
+    role = c("aut", "cre"), email = "176275376+brucehu-create@users.noreply.github.com")
+URL: https://github.com/brucehu-create/rstudio-bridge
+BugReports: https://github.com/brucehu-create/rstudio-bridge/issues
+Description: Provides a token-protected loopback interface to a trusted local
+    R session, structured console results, object previews, an audit trail
+    and optional separate R processes for file-based jobs. A second local
+    listener supports conversational console sessions with multiple agents.
 License: MIT + file LICENSE
-Imports:
-    httpuv,
-    jsonlite
-Suggests:
-    testthat (>= 3.0.0)
 Encoding: UTF-8
-RoxygenNote: 7.3.0
-URL: https://github.com/rstudio-bridge/rstudio-bridge
-BugReports: https://github.com/rstudio-bridge/rstudio-bridge/issues
+Depends: R (>= 4.2.0)
+Imports: httpuv (>= 1.6.0), jsonlite (>= 1.8.0), openssl, utils, grDevices, methods
+Suggests: rstudioapi, processx (>= 3.8.0), SeuratObject, curl
