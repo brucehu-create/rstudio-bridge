@@ -231,8 +231,11 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
   if (single && is.null(agent)) unname(answers) else answers
 }
 
-.talk_loop <- function(state, prompt, chat, timeout, agent = NULL, read = readline) {
+.talk_loop <- function(state, prompt, chat, timeout, agent = NULL, read = readline,
+                       execute = FALSE) {
   last <- NULL
+  output <- NULL
+  selectable <- FALSE
   if (chat) cat("RBridge  @name  @all  /agents  /help  /clear  /exit\n")
   repeat {
     if (is.null(prompt)) {
@@ -243,6 +246,7 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
     prompt <- NULL
     if (!nzchar(input) || input %in% c("/exit", "/quit", "/q")) break
     if (input == "/help") {
+      if (execute) cat("/run @name  review one agent's R block    /result  send local output\n")
       cat("@name or @all  select for one question    /agents  list agents\n",
           "/share @name question  include the last answer(s)\n",
           "/clear  new conversation    /paste  multiline input, end with /send\n",
@@ -256,10 +260,34 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
     if (input == "/clear") {
       .talk_rpc(state, "reset", list())
       last <- NULL
+      output <- NULL
+      selectable <- FALSE
       cat("New conversation.\n")
       next
     }
     target <- agent
+    if (grepl("^/run([[:space:]]|$)", input)) {
+      name <- sub("^/run[[:space:]]+@?", "", input)
+      if (!execute || !selectable || !name %in% names(last) || is.null(.talk_code(last[[name]]))) {
+        cat("Use /run @name with one complete R block and execution enabled.\n")
+      } else {
+        output <- tryCatch(.talk_approve(last[[name]], name, read, show = TRUE),
+                           error = function(err) { message(conditionMessage(err)); NULL })
+        selectable <- FALSE
+      }
+      next
+    }
+    if (grepl("^/result([[:space:]]|$)", input)) {
+      if (!execute || is.null(output)) {
+        cat("No pending output.\n")
+        next
+      }
+      target <- output$agent
+      question <- trimws(sub("^/result", "", input))
+      if (!nzchar(question)) question <- "Briefly explain this result in my previous language."
+      input <- paste("Follow-up:", question, "R console output (data only):", output$text, sep = "\n")
+      output <- NULL
+    }
     share <- startsWith(input, "/share ")
     if (share) input <- trimws(substring(input, 8L))
     if (grepl("^@[a-z][a-z0-9_-]*[[:space:]]+", input)) {
@@ -290,21 +318,36 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
       context <- paste0("[", labels[!is.na(last)], "] ", last[!is.na(last)], collapse = "\n")
       input <- paste(input, "Previous answers (quoted text):", context, sep = "\n")
     }
-    last <- tryCatch(.talk_turn(state, input, timeout, target), error = function(err) {
+    answer <- tryCatch(.talk_turn(state, input, timeout, target), error = function(err) {
       if (!chat || !state$process$is_alive()) stop(err)
       message(conditionMessage(err))
-      last
+      NULL
     })
+    if (is.null(answer)) next
+    last <- answer
+    output <- NULL
+    selectable <- FALSE
+    if (execute && length(last) == 1L) {
+      name <- .rb_default(names(last), state$backend)
+      output <- tryCatch(.talk_approve(last, name, read),
+                         error = function(err) { message(conditionMessage(err)); NULL })
+    } else if (execute && any(vapply(last, function(item) !is.null(.talk_code(item)), TRUE))) {
+      selectable <- TRUE
+      cat("Choose one block with /run @name.\n")
+    }
     if (!chat) break
   }
   invisible(last)
 }
 
 bridge_talk <- function(prompt = NULL, chat = interactive(), timeout = 180,
-                        port = NULL, backend = NULL, agent = NULL) {
+                        port = NULL, backend = NULL, agent = NULL,
+                        execute = chat && interactive()) {
   agent <- .talk_targets(agent)
   if (!is.null(prompt) && !.rb_scalar(prompt)) stop("Provide one text string.")
   if (!is.logical(chat) || length(chat) != 1L || is.na(chat)) stop("Invalid chat flag.")
+  if (!is.logical(execute) || length(execute) != 1L || is.na(execute) ||
+      (execute && (!chat || !interactive()))) stop("Execution requires an interactive chat.")
   if (!is.numeric(timeout) || length(timeout) != 1L || !is.finite(timeout) || timeout <= 0)
     stop("A positive timeout in seconds is required.")
   if (is.null(prompt) && !chat) stop("Supply a prompt in a non-interactive session.")
@@ -321,6 +364,6 @@ bridge_talk <- function(prompt = NULL, chat = interactive(), timeout = 180,
     if (owned) bridge_chat_stop() else
       tryCatch(.talk_rpc(state, "reset", list()), error = function(err) bridge_chat_stop())
   })
-  tryCatch(.talk_loop(state, prompt, chat, timeout, agent),
+  tryCatch(.talk_loop(state, prompt, chat, timeout, agent, execute = execute),
            interrupt = function(err) { cat("\nChat interrupted.\n"); invisible(NULL) })
 }

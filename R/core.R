@@ -1,4 +1,4 @@
-.rb_version <- "2.0.0"
+.rb_version <- "2.1.0"
 .rb_registry <- new.env(parent = emptyenv())
 .rb_limit <- 2L * 1024L * 1024L
 .rb_time <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")

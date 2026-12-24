@@ -13,7 +13,8 @@
 }
 
 bridge_duo <- function(prompt = NULL, second = c("review", "claude"),
-                       chat = interactive(), timeout = 180, port = 18766L) {
+                       chat = interactive(), timeout = 180, port = 18766L,
+                       execute = chat && interactive()) {
   second <- match.arg(second)
   if (bridge_chat_status()$running)
     stop("A listener is active. Use bridge_talk() with registered agents or stop it first.")
@@ -28,5 +29,6 @@ bridge_duo <- function(prompt = NULL, second = c("review", "claude"),
                     args = c("-p", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
                              "--no-session-persistence", "--output-format", "text"))
   }
-  bridge_talk(prompt, agent = c("codex", second), chat = chat, timeout = timeout)
+  bridge_talk(prompt, agent = c("codex", second), chat = chat, timeout = timeout,
+              execute = execute)
 }

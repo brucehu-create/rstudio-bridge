@@ -1,3 +1,9 @@
+# RBridge 2.1.0
+
+* In interactive chat, approve an R block to run it directly in the current R or RStudio workspace. Press Return to skip or use `execute = FALSE` for plain text.
+* Select one response with `/run @name` after asking multiple agents. Use `/result` to explicitly send the local output preview back to the agent that proposed the code.
+* When the workspace bridge is running, approved chat actions share its audit trail and revision counter. No workspace credential is shared with chat clients.
+
 # RBridge 2.0.0
 
 RBridge is now an installable R package. Use `library(RBridge)` in R or RStudio.

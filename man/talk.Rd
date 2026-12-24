@@ -9,14 +9,15 @@
 \title{Console Conversations Through a Dedicated Loopback Listener}
 \description{
 Exchange text with a Codex CLI session or a separate client over local HTTP.
-This listener does not evaluate model responses and does not require the R
-workspace service.
+The listener only exchanges text. In interactive chat the R console can run
+an approved R block in the current workspace.
 }
 \usage{
 bridge_talk(prompt = NULL, chat = interactive(), timeout = 180,
-            port = NULL, backend = NULL, agent = NULL)
+            port = NULL, backend = NULL, agent = NULL, execute = chat && interactive())
 bridge_duo(prompt = NULL, second = c("review", "claude"),
-           chat = interactive(), timeout = 180, port = 18766L)
+           chat = interactive(), timeout = 180, port = 18766L,
+           execute = chat && interactive())
 bridge_listen(port = 18766L, backend = c("codex", "external"))
 bridge_agents()
 bridge_register(name, backend = c("external", "codex"), instructions = "",
@@ -29,6 +30,8 @@ bridge_chat_stop()
 \item{second}{An independent Codex reviewer or an explicitly selected
 Claude Code CLI. Use RBRIDGE_CLAUDE to specify its executable.}
 \item{chat}{Whether to read follow-up questions from the R console.}
+\item{execute}{Offer to run one complete fenced R block after a local
+confirmation. Only available in an interactive chat. Set FALSE for text only.}
 \item{timeout}{Positive number of seconds to wait for each answer.}
 \item{port}{Local TCP port. The default is 18766, or the existing chat port.}
 \item{backend}{Use a logged-in Codex CLI or an external text responder.
@@ -49,6 +52,17 @@ override executable discovery. The Codex backend starts an ephemeral thread
 with the account's default model. RBRIDGE_TALK_MODEL can select an available
 model. Submitted text is sent to the model provider. No R objects are included
 automatically. Use only text appropriate to share.
+
+Read all code before answering y. Approved code runs in the global environment
+with your R account's full permissions. It may read or write files, access
+the network or change objects. Errors do not roll changes back. Pressing
+Return at the confirmation skips execution. For multiple replies select
+one agent using /run @name and review the block before approval.
+If the workspace service is active it records the code and audit entry.
+The displayed output stays local unless you enter /result, optionally
+followed by a question. This sends the displayed preview (up to 3000
+characters plus a truncation notice) to the originating agent. The next
+question, /clear and /exit discard pending output.
 
 A blank line or /exit ends a conversation. /clear starts a new thread.
 Use /paste, multiple input lines, then /send or /cancel.

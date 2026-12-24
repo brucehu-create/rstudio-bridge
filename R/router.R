@@ -56,6 +56,14 @@
   if (exists(id, state$requests, inherits = FALSE))
     .rb_fail(409, "Duplicate request id. Check GET /requests/{id} before submitting again.")
   payload <- .rb_read_body(req)
+  result <- .rb_transaction(state, path, payload, id, client)
+  .rb_reply(result$value, result$status)
+}
+
+# A chat approval runs on the R thread. Calling the HTTP listener from the
+# same thread would deadlock. Share its audit, request and revision handling.
+.rb_transaction <- function(state, path, payload, id, client) {
+  if (state$shutdown || !is.null(state$active)) .rb_fail(409, "Session is busy or stopping")
   entry <- list(request_id = id, client = client, action = path, status = "running")
   if (path %in% c("/attach", "/annotate"))
     entry$name <- .rb_text(payload[["name"]], "name", max_bytes = 512L)
@@ -84,7 +92,7 @@
   result$elapsed_ms <- entry$elapsed_ms
   tryCatch(.rb_audit(state, entry), error = function(err)
     result$audit_error <<- conditionMessage(err))
-  .rb_reply(result, code)
+  list(value = result, status = code)
 }
 
 .rb_app <- function(state, token) {
