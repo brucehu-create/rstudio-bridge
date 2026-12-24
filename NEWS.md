@@ -1,3 +1,9 @@
+# RBridge 2.2.0
+
+* Opt in with `bridge_talk(auto = TRUE)` or `/auto` for one trusted agent and one interactive conversation. Type AUTO locally to allow full R execution and automatic feedback.
+* Each question includes up to 50 workspace names. Each executed block returns a bounded console preview, including failures. The default limit is five blocks per question.
+* Use `/manual` or `/clear` to revoke and reset. Manual review remains the default.
+
 # RBridge 2.1.0
 
 * In interactive chat, approve an R block to run it directly in the current R or RStudio workspace. Press Return to skip or use `execute = FALSE` for plain text.

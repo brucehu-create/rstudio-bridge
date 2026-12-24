@@ -74,6 +74,10 @@ class MultiTests(unittest.TestCase):
             worker.write_text('''import sys,time
 prompt = sys.stdin.buffer.read().decode()
 name = sys.argv[1]
+if name == "alpha" and "chain-start" in prompt:
+    answer = "done" if "R succeeded." in prompt else "```r" + chr(10) + "scores <- scores + 5L" + chr(10) + "```"
+    sys.stdout.buffer.write(answer.encode())
+    sys.exit(0)
 if name == "beta":
     if "failure" in prompt:
         sys.exit(1)
@@ -99,6 +103,16 @@ mock <- local({
 output <- capture.output(last <- RBridge:::.talk_loop(RBridge:::.rb_registry$chat,NULL,TRUE,10,read=mock))
 stopifnot(!any(grepl("beta.*private",output)),any(grepl("Previous answers",output)),
           any(grepl("beta[|]User: isolated",output)),all(grepl("fresh",last)),!any(grepl("private|isolated",last)))
+scores <- 1L
+read_auto <- local({
+  inputs <- c("/auto", "AUTO", "@all skip", "/share @beta skip", "@beta skip",
+              "chain-start", "/manual", "chain-start", "n", "/exit")
+  function(prompt) { stopifnot(length(inputs)>0); input <- inputs[1]; inputs <<- inputs[-1]; input }
+})
+log_lines <- capture.output(RBridge:::.talk_loop(RBridge:::.rb_registry$chat,NULL,TRUE,10,
+                          agent="alpha",read=read_auto,execute=TRUE))
+stopifnot(scores==6L, sum(grepl("pinned",log_lines))==3L,any(grepl("Skipped",log_lines)),
+          any(grepl("done",log_lines)))
 partial <- bridge_talk("failure",agent="all",chat=FALSE,timeout=10)
 stopifnot(!is.na(partial["alpha"]),is.na(partial["beta"]))
 slow <- bridge_talk("slow",agent="all",chat=FALSE,timeout=2.5)

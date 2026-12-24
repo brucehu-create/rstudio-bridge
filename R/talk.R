@@ -232,20 +232,26 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
 }
 
 .talk_loop <- function(state, prompt, chat, timeout, agent = NULL, read = readline,
-                       execute = FALSE) {
+                       execute = FALSE, auto = FALSE, max_steps = 5L) {
+  consent <- NULL
   last <- NULL
   output <- NULL
   selectable <- FALSE
   if (chat) cat("RBridge  @name  @all  /agents  /help  /clear  /exit\n")
+  if (auto) {
+    consent <- .talk_consent(state, agent, read, max_steps)
+    if (is.null(consent)) return(invisible(NULL))
+  }
   repeat {
     if (is.null(prompt)) {
       if (!chat) break
-      prompt <- read("You > ")
+      prompt <- read(if (is.null(consent)) "You > " else "Auto > ")
     }
     input <- trimws(prompt)
     prompt <- NULL
     if (!nzchar(input) || input %in% c("/exit", "/quit", "/q")) break
     if (input == "/help") {
+      if (execute) cat("/auto  authorize one agent    /manual  revoke auto and reset chat\n")
       if (execute) cat("/run @name  review one agent's R block    /result  send local output\n")
       cat("@name or @all  select for one question    /agents  list agents\n",
           "/share @name question  include the last answer(s)\n",
@@ -257,7 +263,19 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
       print(bridge_agents())
       next
     }
-    if (input == "/clear") {
+    if (input == "/auto") {
+      if (!execute || !chat) stop("Auto requires an interactive chat with execution enabled.")
+      if (is.null(consent)) {
+        consent <- .talk_consent(state, agent, read, max_steps)
+        if (!is.null(consent)) {
+          last <- output <- NULL
+          selectable <- FALSE
+        }
+      }
+      next
+    }
+    if (input %in% c("/manual", "/clear")) {
+      consent <- NULL
       .talk_rpc(state, "reset", list())
       last <- NULL
       output <- NULL
@@ -266,6 +284,10 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
       next
     }
     target <- agent
+    if (!is.null(consent) && grepl("^/(run|result|share)([[:space:]]|$)", input)) {
+      cat("Auto is pinned to one agent. Use /manual first.\n")
+      next
+    }
     if (grepl("^/run([[:space:]]|$)", input)) {
       name <- sub("^/run[[:space:]]+@?", "", input)
       if (!execute || !selectable || !name %in% names(last) || is.null(.talk_code(last[[name]]))) {
@@ -308,6 +330,15 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
       if (line == "/cancel" || !length(buffer)) next
       input <- paste(buffer, collapse = "\n")
     }
+    if (!is.null(consent)) {
+      if (!identical(.rb_default(target, state$backend), consent$name)) {
+        cat("Auto is pinned to one agent. Use /manual first.\n")
+        next
+      }
+      last <- .talk_auto_turn(state, input, timeout, consent)
+      if (is.null(target)) last <- unname(last)
+      next
+    }
     if (share) {
       if (is.null(last)) {
         if (!chat) stop("No previous answer.")
@@ -342,12 +373,17 @@ bridge_register <- function(name, backend = c("external", "codex"), instructions
 
 bridge_talk <- function(prompt = NULL, chat = interactive(), timeout = 180,
                         port = NULL, backend = NULL, agent = NULL,
-                        execute = chat && interactive()) {
+                        execute = chat && interactive(), auto = FALSE, max_steps = 5L) {
   agent <- .talk_targets(agent)
   if (!is.null(prompt) && !.rb_scalar(prompt)) stop("Provide one text string.")
   if (!is.logical(chat) || length(chat) != 1L || is.na(chat)) stop("Invalid chat flag.")
   if (!is.logical(execute) || length(execute) != 1L || is.na(execute) ||
       (execute && (!chat || !interactive()))) stop("Execution requires an interactive chat.")
+  if (!is.logical(auto) || length(auto) != 1L || is.na(auto) || (auto && !execute))
+    stop("Auto requires an interactive chat with execution enabled.")
+  if (!is.numeric(max_steps) || length(max_steps) != 1L || !is.finite(max_steps) ||
+      max_steps < 1 || max_steps > 50 || max_steps != floor(max_steps))
+    stop("max_steps must be an integer from 1 to 50.")
   if (!is.numeric(timeout) || length(timeout) != 1L || !is.finite(timeout) || timeout <= 0)
     stop("A positive timeout in seconds is required.")
   if (is.null(prompt) && !chat) stop("Supply a prompt in a non-interactive session.")
@@ -364,6 +400,6 @@ bridge_talk <- function(prompt = NULL, chat = interactive(), timeout = 180,
     if (owned) bridge_chat_stop() else
       tryCatch(.talk_rpc(state, "reset", list()), error = function(err) bridge_chat_stop())
   })
-  tryCatch(.talk_loop(state, prompt, chat, timeout, agent, execute = execute),
+  tryCatch(.talk_loop(state, prompt, chat, timeout, agent, execute = execute, auto = auto, max_steps = max_steps),
            interrupt = function(err) { cat("\nChat interrupted.\n"); invisible(NULL) })
 }

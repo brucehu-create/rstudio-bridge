@@ -1,7 +1,7 @@
 Package: RBridge
 Type: Package
 Title: Local R Session Bridge and Multi-Agent Console Chat
-Version: 2.1.0
+Version: 2.2.0
 Authors@R: person("RStudio Agent Bridge", "Contributors",
     role = c("aut", "cre"), email = "176275376+brucehu-create@users.noreply.github.com")
 URL: https://github.com/brucehu-create/rstudio-bridge

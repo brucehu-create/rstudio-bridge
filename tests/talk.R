@@ -1,5 +1,5 @@
 library(RBridge)
-stopifnot(is.function(bridge_duo), identical(as.character(packageVersion("RBridge")), "2.1.0"))
+stopifnot(is.function(bridge_duo), identical(as.character(packageVersion("RBridge")), "2.2.0"))
 stopifnot(inherits(try(bridge_duo(second="unknown"), silent=TRUE), "try-error"))
 stopifnot(nrow(bridge_agents()) == 0L)
 stopifnot(inherits(try(bridge_register("all"), silent = TRUE), "try-error"))

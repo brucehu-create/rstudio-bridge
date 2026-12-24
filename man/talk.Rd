@@ -14,7 +14,8 @@ an approved R block in the current workspace.
 }
 \usage{
 bridge_talk(prompt = NULL, chat = interactive(), timeout = 180,
-            port = NULL, backend = NULL, agent = NULL, execute = chat && interactive())
+            port = NULL, backend = NULL, agent = NULL, execute = chat && interactive(),
+            auto = FALSE, max_steps = 5L)
 bridge_duo(prompt = NULL, second = c("review", "claude"),
            chat = interactive(), timeout = 180, port = 18766L,
            execute = chat && interactive())
@@ -32,6 +33,10 @@ Claude Code CLI. Use RBRIDGE_CLAUDE to specify its executable.}
 \item{chat}{Whether to read follow-up questions from the R console.}
 \item{execute}{Offer to run one complete fenced R block after a local
 confirmation. Only available in an interactive chat. Set FALSE for text only.}
+\item{auto}{Request one local AUTO confirmation for this interactive chat.
+Requires execution enabled and a single trusted named agent or default Codex.}
+\item{max_steps}{Integer from 1 to 50. Maximum automatically executed
+blocks per user question. The final summary can use one additional model call.}
 \item{timeout}{Positive number of seconds to wait for each answer.}
 \item{port}{Local TCP port. The default is 18766, or the existing chat port.}
 \item{backend}{Use a logged-in Codex CLI or an external text responder.
@@ -50,10 +55,9 @@ executable path. Reads a UTF-8 prompt from stdin and writes a reply to stdout.}
 Requires Python 3, curl and processx. Set RBRIDGE_PYTHON or RBRIDGE_CODEX to
 override executable discovery. The Codex backend starts an ephemeral thread
 with the account's default model. RBRIDGE_TALK_MODEL can select an available
-model. Submitted text is sent to the model provider. No R objects are included
-automatically. Use only text appropriate to share.
+model. Submitted text is sent to the model provider. Manual mode sends no object names automatically. Use only text appropriate to share.
 
-Read all code before answering y. Approved code runs in the global environment
+In manual mode, read all code before answering y. Approved code runs in the global environment
 with your R account's full permissions. It may read or write files, access
 the network or change objects. Errors do not roll changes back. Pressing
 Return at the confirmation skips execution. For multiple replies select
@@ -63,6 +67,14 @@ The displayed output stays local unless you enter /result, optionally
 followed by a question. This sends the displayed preview (up to 3000
 characters plus a truncation notice) to the originating agent. The next
 question, /clear and /exit discard pending output.
+
+With auto enabled at startup or via /auto, type AUTO to grant full R
+permissions for the conversation. Up to 50 non-hidden object names and
+each output preview (including errors) go to that same agent automatically.
+Generated code can access files, the network and all objects. Only use a
+trusted agent in a suitable workspace. The limit counts blocks, not time
+or operations within a block. /manual and /clear revoke and reset.
+Interrupting or leaving chat ends the grant.
 
 A blank line or /exit ends a conversation. /clear starts a new thread.
 Use /paste, multiple input lines, then /send or /cancel.
@@ -103,6 +115,7 @@ bridge_chat_status()
 \dontrun{
 library(RBridge)
 bridge_duo("Compare two ways to count missing values")
+bridge_talk("Inspect the workspace and summarize its objects", auto = TRUE)
 bridge_talk("How does mean() handle missing values?")
 bridge_listen()
 bridge_register("review", backend = "codex", instructions = "Check assumptions.")

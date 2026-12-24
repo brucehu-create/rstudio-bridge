@@ -25,6 +25,12 @@
     cat("Skipped.\n")
     return(NULL)
   }
+  result <- .talk_execute(code, agent, workspace)
+  cat("Local output. /result sends it to ", agent, ".\n", sep = "")
+  result
+}
+
+.talk_execute <- function(code, agent, workspace) {
   if (!identical(workspace, .rb_registry$current)) stop("Workspace changed. Nothing executed.")
   if (is.null(workspace)) {
     result <- .rb_capture(code)
@@ -41,6 +47,6 @@
   if (nchar(preview) > 3000L || isTRUE(result$output_truncated))
     preview <- paste0(substr(preview, 1L, 3000L), "\n[truncated]")
   cat(preview, "\n", sep = "")
-  cat("Local output. /result sends it to ", agent, ".\n", sep = "")
-  list(agent = agent, text = preview)
+  if (identical(result$error, "Interrupted")) stop("R execution interrupted.")
+  list(agent = agent, text = preview, success = isTRUE(result$success))
 }
